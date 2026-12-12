@@ -13,6 +13,33 @@ function bwrg_sanitize_sheet_title($title)
     return $title;
 }
 
+// Function to clone the template sheet and return the new sheet object.  
+// This is used when creating new sheets for each group in a grouped report.
+// This function should be used by all report generation functions that require cloning the template sheet to ensure consistent 
+// behavior and to handle any future changes in the cloning process in one place, including workaround for known
+// issues such as handling umages.
+
+function bwrg_clone_template_sheet($spreadsheet, $group)
+{
+    $template_sheet = $spreadsheet->getSheet(0);
+    $sheet = clone $template_sheet;
+    $sheet->setTitle(bwrg_sanitize_sheet_title($group));
+    $spreadsheet->addSheet($sheet);
+				
+	 // Copy "Place in Cell" images to the cloned sheet
+    foreach ($template_sheet->getInCellDrawingCollection() as $drawing) {
+        $clonedDrawing = clone $drawing;
+        $clonedDrawing->setInCell(true);
+        $clonedDrawing->setWorksheet($sheet, true);
+
+        // Required in PhpSpreadsheet 5.x so the Xlsx writer links richData to the cell
+        $coordinates = $clonedDrawing->getCoordinates();
+        $sheet->getCell($coordinates)->setValueExplicit($clonedDrawing, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_DRAWING_IN_CELL);
+    }
+
+    return $sheet;
+}
+
 // Function to iterate through the workbook and apply parameters to fixed cells in the template. 
 // Parameters are applied to each worksheet iterating through the associative array passed to the function.
 // This will be extended in the future to allow for dynamic parameters to be passed to the report generation functions, allowing for more dynamic report generation based on user input or other criteria.

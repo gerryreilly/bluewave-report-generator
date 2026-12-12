@@ -84,10 +84,7 @@ function bwrg_grouped_multiple_rows_per_sheet_template($spreadsheet,$rows,$confi
 
             // Create a new sheet for the group if it doesn't exist, cloning the template sheet which is set to the first sheet in the template. The new sheet is then renamed to the group name.
             if (!$sheet) {
-                $template_sheet = $spreadsheet->getSheet(0);
-                $sheet = clone $template_sheet;
-                $sheet->setTitle( bwrg_sanitize_sheet_title($group) );
-                $spreadsheet->addSheet($sheet);
+                $sheet = bwrg_clone_template_sheet($spreadsheet, $group);
             }
             
             if (!isset($current_rows[$group][$field_name])) {
@@ -96,12 +93,7 @@ function bwrg_grouped_multiple_rows_per_sheet_template($spreadsheet,$rows,$confi
             else{
                 $current_rows[$group][$field_name]++;
             }
-            /*
-            $sheet->setCellValue(
-               $field['Column'] . $current_rows[$group][$field_name],
-               trim($row[$field_name])
-            );
-            */  
+
             $current_cell = $field['Column'] . $current_rows[$group][$field_name];
             $current_format = $styles[$field['FormatID']] ?? null;
             bwrg_apply_cell_format($sheet, $current_cell, $current_format);
@@ -121,10 +113,7 @@ function bwrg_grouped_single_row_per_sheet($spreadsheet,$rows,$config,$grouping_
     // Implementation for single row per sheet report
     foreach ($rows as $row) {
         $group = trim($row[$grouping_column]);
-        $template_sheet = $spreadsheet->getSheet(0);
-        $sheet = clone $template_sheet;
-        $sheet->setTitle( bwrg_sanitize_sheet_title($group) );
-        $spreadsheet->addSheet($sheet);
+        $sheet = bwrg_clone_template_sheet($spreadsheet, $group);
 
         foreach ($config as $field_name => $field) {
             $current_cell = $field['Column'].$field['Row'];
