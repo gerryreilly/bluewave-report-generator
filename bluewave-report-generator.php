@@ -128,6 +128,55 @@ function bwrg_custom_list_table_column_widths() {
     </style>';
 }
 
+// Handle a clear message on the bulk deletes.
+
+add_action( 'admin_footer', 'bwrg_bulk_delete_confirmation_script' );
+function bwrg_bulk_delete_confirmation_script() {
+    // Only output on your plugin's admin screens
+    $page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+    if ( strpos( $page, 'bwrg' ) === false ) {
+        return;
+    }
+    ?>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const topSelect    = document.getElementById('bulk-action-selector-top');
+        const bottomSelect = document.getElementById('bulk-action-selector-bottom');
+
+        if (!topSelect && !bottomSelect) {
+            return;
+        }
+
+        const form = (topSelect || bottomSelect).closest('form');
+        if (!form) {
+            return;
+        }
+
+        form.addEventListener('submit', function(e) {
+            const topAction    = topSelect ? topSelect.value : '-1';
+            const bottomAction = bottomSelect ? bottomSelect.value : '-1';
+
+            if (topAction === 'bulk-delete' || bottomAction === 'bulk-delete') {
+                const checkedCount = form.querySelectorAll('input[name="bulk_delete[]"]:checked').length;
+
+                if (checkedCount === 0) {
+                    e.preventDefault();
+                    alert('Please select at least one item to delete.');
+                    return;
+                }
+
+                const confirmed = confirm(
+                    'Are you sure you want to permanently delete ' + checkedCount + ' selected item(s)? This action cannot be undone.'
+                );
+                if (!confirmed) {
+                    e.preventDefault();
+                }
+            }
+        });
+    });
+    </script>
+    <?php
+}
 
 // Load the admin pages for handling report, template, report types.  Each is implemented as a descrete class extend wp-list-table to
 // allow flexibility.  However could be refactored as much of the code is common.   

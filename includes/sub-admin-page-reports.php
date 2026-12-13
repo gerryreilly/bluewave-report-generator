@@ -100,7 +100,7 @@ class Generate_Report_List_Table extends WP_List_Table {
             'edit'      => sprintf( '<a href="%s">Edit</a>', esc_url( $edit_url ) ),
             'duplicate' => sprintf( '<a href="%s">Duplicate</a>', esc_url( $duplicate_url ) ),
             'delete'    => sprintf(
-                '<a href="%s" onclick="return confirm(\'Deactivate this report?\');">Delete</a>',
+                '<a href="%s" onclick="return confirm(\'Permanently delete this report and all of its mappings and parameters? This action cannot be undone.\');">Delete</a>',
                 esc_url( $delete_url )
             ),
         );
@@ -115,31 +115,21 @@ class Generate_Report_List_Table extends WP_List_Table {
     }
 
     public function process_bulk_action() {
-        global $bwrg_report_types_table;
-        global $bwrg_report_definitions_table;
-        global $bwrg_mappings_table;
-        global $bwrg_parameters_table;
-        global $bwrg_templates_table;
-        
         if ( 'bulk-delete' === $this->current_action() ) {
-            // Verify the automatic nonce WP_List_Table generates: 'bulk-' + $this->_args['plural']
             check_admin_referer( 'bulk-' . $this->_args['plural'] );
 
             if ( ! empty( $_POST['bulk_delete'] ) && is_array( $_POST['bulk_delete'] ) ) {
-                global $wpdb;
-                $ids = array_map( 'absint', $_POST['bulk_delete'] );
-                $ids = array_filter( $ids );
+                global $wpdb, $bwrg_report_definitions_table, $bwrg_mappings_table, $bwrg_parameters_table;
+                $ids = array_filter( array_map( 'absint', $_POST['bulk_delete'] ) );
 
                 if ( ! empty( $ids ) ) {
                     $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-                    $wpdb->query(
-                        $wpdb->prepare(
-                            "UPDATE {$bwrg_report_definitions_table} SET Active = 0 WHERE ReportID IN ($placeholders)",
-                            $ids
-                        )
-                    );
 
-                    echo '<div class="notice notice-success"><p>' . esc_html( count( $ids ) ) . ' report(s) deactivated.</p></div>';
+                    $wpdb->query( $wpdb->prepare( "DELETE FROM {$bwrg_mappings_table} WHERE ReportID IN ($placeholders)", $ids ) );
+                    $wpdb->query( $wpdb->prepare( "DELETE FROM {$bwrg_parameters_table} WHERE ReportID IN ($placeholders)", $ids ) );
+                    $wpdb->query( $wpdb->prepare( "DELETE FROM {$bwrg_report_definitions_table} WHERE ReportID IN ($placeholders)", $ids ) );
+
+                    echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( count( $ids ) ) . ' report(s) permanently deleted.</p></div>';
                 }
             }
         }
@@ -216,20 +206,18 @@ function bwrg_render_manage_reports_page() {
         }
     }
 
-
-    // 1a. Handle Soft Delete (Set Active = 0)
+    // 1a. Handle Hard Delete (Report Definition + Child Mappings & Parameters)
     if ( 'delete' === $action && $id > 0 ) {
         check_admin_referer( 'bwrg_delete_report_' . $id );
-        $wpdb->update(
-            "{$bwrg_report_definitions_table}",
-            array( 'Active' => 0 ),
-            array( 'ReportID' => $id ),
-            array( '%d' ),
-            array( '%d' )
-        );
-        echo '<div class="notice notice-success"><p>Report deactivated.</p></div>';
+
+        $wpdb->delete( $bwrg_mappings_table, array( 'ReportID' => $id ), array( '%d' ) );
+        $wpdb->delete( $bwrg_parameters_table, array( 'ReportID' => $id ), array( '%d' ) );
+        $wpdb->delete( $bwrg_report_definitions_table, array( 'ReportID' => $id ), array( '%d' ) );
+
+        echo '<div class="notice notice-success is-dismissible"><p>Report permanently deleted.</p></div>';
         $action = '';
     }
+
 
     // 1b. Handle Duplicate Report Action
     if ( 'duplicate' === $action && $id > 0 ) {
