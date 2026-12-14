@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -8,6 +12,14 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 function bwrg_report_management_page()
 {
     global $reports;   
+
+    if ( ! current_user_can( 'manage_options' ) ) {
+        wp_die(
+            esc_html__( 'You do not have sufficient permissions to access this page.', 'bluewave-report-generator' ),
+            esc_html__( 'Unauthorized', 'bluewave-report-generator' ),
+            array( 'response' => 403 )
+        );
+    }
     
     $reports = bwrg_get_reports();
 
@@ -58,4 +70,3 @@ function bwrg_report_management_page()
         );
     }
 }
-?>

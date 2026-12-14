@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
 // The admin pages have been largely AI generated and then manually edited to ensure that they are functional.  
 // The code has been reviewed and tested to ensure that it meets the requirements of the plugin and provides a good basic user experience.
@@ -138,6 +141,15 @@ class BWRG_Cell_Format_List_Table extends WP_List_Table {
 
 function bwrg_render_manage_cell_formats_page() {
     global $wpdb, $bwrg_cell_formats_table;
+
+    if ( ! current_user_can( 'manage_options' ) ) {
+        wp_die(
+            esc_html__( 'You do not have sufficient permissions to access this page.', 'bluewave-report-generator' ),
+            esc_html__( 'Unauthorized', 'bluewave-report-generator' ),
+            array( 'response' => 403 )
+        );
+    }
+
     $page_slug = isset( $_REQUEST['page'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['page'] ) ) : '';
     $action    = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
     $id        = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;

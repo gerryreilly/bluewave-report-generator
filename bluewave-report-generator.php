@@ -3,7 +3,9 @@
  * Plugin Name: Bluewave Report Generator
  * Plugin URI: https://www.bluewave.org.uk
  * Description: A plugin to generate reports based on templates and sql queries.
- * Version: 1.0
+ * Version: 1.0.0
+ * Requires at least: 6.0
+ * Requires PHP: 8.0   
  * Author: Gerry Reilly
  * Author URI: https://www.bluewave.org.uk
  * License: GPL2
@@ -302,5 +304,3 @@ function bwrg_generate_report($report_type, array $param_overrides = array(), $t
     
     return $file_url;
 }
-
-?>

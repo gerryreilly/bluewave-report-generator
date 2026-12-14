@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -153,5 +157,3 @@ function bwrg_ungrouped_multiple_rows_single_sheet($spreadsheet, $rows, $config,
         }
     }
 }
-
-?>
