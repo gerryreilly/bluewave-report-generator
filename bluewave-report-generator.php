@@ -14,6 +14,12 @@
 if (!defined('ABSPATH')) {
     exit;
 };
+
+if ( defined( 'BWRG_ROOT_PATH' ) ) {
+    return;
+}
+define( 'BWRG_ROOT_PATH', plugin_dir_path( __FILE__ ) );
+
 require_once __DIR__ . '/vendor/autoload.php';
 
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -47,8 +53,6 @@ $bwrg_cell_formats_table = $wpdb->prefix.'bwrg_cell_formats';
 */
 
 // Main file holds the menu and dispatches to the appropriate report generation function based on the selected report type. 
-
-define('BWRG_ROOT_PATH', plugin_dir_path(__FILE__)); // full path to the plugin root directory
 
 add_action('admin_menu', function () {
 
@@ -124,7 +128,8 @@ function bwrg_custom_list_table_column_widths() {
     echo '<style>
         .wp-list-table .column-ReportID,
         .wp-list-table .column-TemplateTypeID,
-        .wp-list-table .column-ReportTypeID {
+        .wp-list-table .column-ReportTypeID,
+        .wp-list-table .column-CellFormatID {
             width: 60px;
         }
     </style>';
@@ -184,123 +189,17 @@ function bwrg_bulk_delete_confirmation_script() {
 // allow flexibility.  However could be refactored as much of the code is common.   
 // The other functions are not namespaced or encapsulated in classes yet.
 
-require_once plugin_dir_path( __FILE__ ) . 'includes/admin-page.php'; // Load the main admin page
-require_once plugin_dir_path( __FILE__ ) . 'includes/sub-admin-page-templates.php'; // Load the sub-admin page for managing templates
-require_once plugin_dir_path( __FILE__ ) . 'includes/sub-admin-page-reports.php'; // Load the sub-admin page for managing reports
-require_once plugin_dir_path( __FILE__ ) . 'includes/sub-admin-page-report-types.php'; // Load the sub-admin page for managing report types
-require_once plugin_dir_path( __FILE__ ) . 'includes/sub-admin-page-formats.php'; // Load the sub-admin page for managing cell formats
-require_once plugin_dir_path( __FILE__ ) . 'includes/sub-admin-manage-saved-reports.php'; // Load the sub-admin page for managing saved reports
-require_once plugin_dir_path( __FILE__ ) . 'includes/utilities.php'; // Load utility functions
-require_once plugin_dir_path( __FILE__ ) . 'includes/generate-report.php'; // Load report generation functions
-require_once plugin_dir_path( __FILE__ ) . 'includes/sample-data.php'; // Load sample data functions
-require_once plugin_dir_path( __FILE__ ) . 'includes/activator.php'; // Load plugin activation functions
-require_once plugin_dir_path( __FILE__ ) . 'includes/settings-page.php'; // Load settings page functions
-require_once plugin_dir_path( __FILE__ ) . 'includes/frontend-shortcode.php'; // Load frontend shortcode functions
+require_once BWRG_ROOT_PATH . 'includes/admin-page.php'; // Load the main admin page
+require_once BWRG_ROOT_PATH . 'includes/sub-admin-page-templates.php'; // Load the sub-admin page for managing templates
+require_once BWRG_ROOT_PATH . 'includes/sub-admin-page-reports.php'; // Load the sub-admin page for managing reports
+require_once BWRG_ROOT_PATH . 'includes/sub-admin-page-report-types.php'; // Load the sub-admin page for managing report types
+require_once BWRG_ROOT_PATH . 'includes/sub-admin-page-formats.php'; // Load the sub-admin page for managing cell formats
+require_once BWRG_ROOT_PATH . 'includes/sub-admin-manage-saved-reports.php'; // Load the sub-admin page for managing saved reports
+require_once BWRG_ROOT_PATH . 'includes/utilities.php'; // Load utility functions
+require_once BWRG_ROOT_PATH . 'includes/generate-report.php'; // Load report generation functions
+require_once BWRG_ROOT_PATH . 'includes/sample-data.php'; // Load sample data functions
+require_once BWRG_ROOT_PATH . 'includes/activator.php'; // Load plugin activation functions
+require_once BWRG_ROOT_PATH . 'includes/settings-page.php'; // Load settings page functions
+require_once BWRG_ROOT_PATH . 'includes/frontend-shortcode.php'; // Load frontend shortcode functions
 
 register_activation_hook( __FILE__, 'bwrg_activate_plugin' );
-
-// Report Generation Top Level, acts as dispatcher and then report save function
-// Three parameters are passed in, the report type, an array of parameter overrides and an optional template id.  If the template id is not provided then it is retrieved from the database based on the report type.  The parameter overrides allow for dynamic report generation based on user input or other criteria.
-
-function bwrg_generate_report($report_type, array $param_overrides = array(), $template_id=NULL)
-{
-    global $wpdb;
-    global $reports;  
-    global $styles;
-
-    global $bwrg_report_types_table;
-    global $bwrg_report_definitions_table;
-    global $bwrg_mappings_table;
-    global $bwrg_parameters_table;
-    global $bwrg_templates_table;
-
-    // Load the reports and styles if they are not already loaded.  This allows for the reports and styles to be defined in a separate file and loaded only when needed, rather than on every page load.  This improves performance and allows for easier maintenance of the reports and styles.
-    if(!isset($reports)){
-       $reports = bwrg_get_reports();
-    }
-
-    if(!isset($styles)){
-       $styles = bwrg_get_styles();
-    }
-    
-    // If a NULL template_id is passed then the id should be retrieve as the POSTID column from the bw_report_templates_types based on the TemplateTypeID 
-    $query = "SELECT PostID FROM {$bwrg_templates_table} 
-    WHERE (SELECT TemplateTypeID FROM {$bwrg_report_definitions_table} r WHERE r.ReportName = '{$report_type}') = TemplateTypeID";
-    $template_id = is_null($template_id) ? $wpdb->get_var($query) : $template_id;
-
-    //  Check if the template file exists
-
-    $template = get_attached_file($template_id);
-
-    if (!$template || !file_exists($template)) {
-       wp_die('The report template could not be found.');
-    }
-
-    $spreadsheet = IOFactory::load($template);
-    $config = $reports[$report_type]['field_mapping'];
-    $grouping_column = $reports[$report_type]['GroupingColumn'];
-
-    // Query needs to be sanitized and validated to prevent SQL injection and to limit to SELECT statements only. This is a basic check and should be improved for production use.
-    // This is suffient for now as the queries are defined in the database and not user input, but should be enhanced to only allow SELECT statements and to prevent any other SQL commands from being executed.  This is a basic check and should be improved for production use.
-    // The admin page for reports already has a check to prevent non-SELECT statements from being saved, but this is an additional check to prevent any accidental or malicious changes to the database.
-    
-    $query = $reports[$report_type]['query'];
-    if (!preg_match('/^SELECT/i', $query)) {
-        wp_die('Invalid query. Only SELECT statements are allowed.');
-    }
-    $rows = $wpdb->get_results($query, ARRAY_A);
-
-    // Check that the SQL query is valid and returns results
-    if (empty($rows)) {
-        wp_die('No results found for the selected report.');
-    }
-
-    //  Call the appropriate report generation function based on the selected report type.
-
-    call_user_func(
-       $reports[$report_type]['report_callback'],
-       $spreadsheet,
-       $rows,
-       $config,
-       $grouping_column
-    );
-
-    // Apply parameters to the report if any are defined
-
-    if (isset($reports[$report_type]['parameters']) && !empty($reports[$report_type]['parameters'])) {
-        $parameters = $reports[$report_type]['parameters'];
-
-        // Handle parameter overrides if provided from frontend form submission or other sources. This allows for dynamic report generation based on user input or other criteria.
-
-        if ( ! empty( $param_overrides ) && is_array( $parameters ) ) {
-            foreach ( $parameters as $p_name => &$param ) {
-                if ( array_key_exists( $p_name, $param_overrides ) && '' !== trim( (string) $param_overrides[ $p_name ] ) ) {
-                    $param['Value'] = $param_overrides[ $p_name ];
-                }
-            }
-            unset( $param );
-        }
-
-        bwrg_apply_parameters_to_template($spreadsheet, $parameters);
-    }
-
-    // Save the generated report to the uploads directory and provide a download link
-
-    $upload_dir = wp_upload_dir();
-    $reports_dir = trailingslashit( $upload_dir['basedir'] ) . 'bwrg-reports';
-    $reports_url = trailingslashit( $upload_dir['baseurl'] ) . 'bwrg-reports';
-
-    // Ensure the reports directory exists
-    if ( ! file_exists( $reports_dir ) ) {
-       wp_mkdir_p( $reports_dir );
-    }
-
-    $filename  = sanitize_file_name( $report_type ) . '-' . gmdate( 'Ymd-His' ) . '.xlsx';
-    $file_path = trailingslashit( $reports_dir ) . $filename;
-    $file_url  = trailingslashit( $reports_url ) . $filename;
-
-    $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
-    $writer->save($file_path);
-    
-    return $file_url;
-}
