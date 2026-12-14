@@ -18,7 +18,7 @@ function bwrg_activation_admin_notice() {
         return;
     }
 
-    $settings_url = admin_url( 'admin.php?page=bwrg-settings' );
+    $settings_url = admin_url( 'admin.php?page=bwrg-manage-settings' );
     $dismiss_nonce = wp_create_nonce( 'bwrg_dismiss_activation_notice' );
     ?>
     <div id="bwrg-activation-notice" class="notice notice-info is-dismissible">
